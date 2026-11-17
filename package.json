@@ -1,0 +1,23 @@
+{
+  "name": "opencode-openreward",
+  "version": "0.1.0",
+  "description": "OpenCode plugin: OpenReward point-in-time web search as an OpenCode web search provider.",
+  "type": "module",
+  "main": "./index.ts",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "files": ["index.ts", "README.md", "LICENSE"],
+  "license": "MIT",
+  "homepage": "https://openreward.ai/search",
+  "keywords": ["opencode", "opencode-plugin", "openreward", "web-search", "search"],
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@opencode/plugin": "^2.3.0",
+    "@types/bun": "^1.3.0",
+    "typescript": "^5.6.0"
+  }
+}
