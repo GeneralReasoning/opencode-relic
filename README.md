@@ -4,7 +4,8 @@
 
 OpenReward Search is point-in-time search over news, SEC filings, arXiv, Wikipedia and the web,
 with a matching `/fetch` that returns a page as it was on a given date. This plugin adds it as an
-OpenCode web search provider; searches use today's date as the cutoff.
+OpenCode web search provider, and adds an `openreward_fetch` tool that reads a page from
+OpenReward's archive (optionally as it was on a past date). Searches use today's date as the cutoff.
 
 ## Install
 
@@ -23,7 +24,7 @@ Then connect a key with `/connect` → OpenReward, or set `OPENREWARD_API_KEY`
 
 ## Pricing and limits
 
-$10 per 1,000 searches; each key gets 2 searches/sec sustained, 20 burst.
+Every key starts with $10 of free credit. $10 per 1,000 searches, $2 per 1,000 fetches; each key gets 2 searches/sec sustained, 20 burst.
 See https://openreward.ai/search.
 
 ## Development
@@ -32,4 +33,4 @@ See https://openreward.ai/search.
 bun install && bun test && npx tsc --noEmit
 ```
 
-`OPENREWARD_SEARCH_URL` overrides the endpoint (staging or a local mock).
+`OPENREWARD_BASE_URL` overrides `https://search.openreward.ai` (staging or a local mock).
