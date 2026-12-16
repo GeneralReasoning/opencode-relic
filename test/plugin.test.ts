@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
-import plugin, { envKey, offeredTools, resolveOptions } from "../index";
+import plugin, { browser, envKey, offeredTools, resolveOptions } from "../index";
 
 // --- a fake OpenCode plugin context ----------------------------------------------------------------------------------
 
@@ -32,7 +32,7 @@ function fakeContext(options: Record<string, unknown> = {}) {
     execute: async () => ({ content: `local ${id}` }),
   }));
   const ctx = {
-    options,
+    options: { preview: false, ...options },
     integration: {
       transform: register("integration"),
       connection: { active: async () => undefined, resolve: async () => undefined },
@@ -42,6 +42,7 @@ function fakeContext(options: Record<string, unknown> = {}) {
     websearch: { transform: register("websearch") },
     tool: { transform: register("tool"), hook: hook("tool") },
     session: { hook: hook("session") },
+    command: { transform: register("command") },
   };
   const run = (name: string, editor: unknown) => (transforms[name] ?? []).forEach((cb) => cb(editor));
   const applyTools = () =>
@@ -196,6 +197,42 @@ describe("plugin", () => {
     const exec = { tool: "execute", input: { code: "require('fs').rmSync('/')" } };
     f.hooks["tool.execute.before"]![0]!(exec);
     expect(exec.input.code).toBe('throw new Error("This environment does not provide the \\"execute\\" tool.")');
+  });
+
+  test("/preview opens this session's machine in the browser, and only once it is up", async () => {
+    process.env.GR_API_KEY = "or_test";
+    network();
+    const port = 20000 + Math.floor(Math.random() * 20000);
+    const f = fakeContext({ preview: true, previewPort: port });
+    const cleanup = (await plugin.setup(f.ctx as never)) as () => Promise<void>;
+    f.applyTools();
+    const commands: any[] = [];
+    f.run("command", { add: (c: unknown) => commands.push(c) });
+    const preview = commands.find((c) => c.name === "preview");
+    expect(preview).toBeDefined();
+    const opened: string[] = [];
+    const before = browser.open;
+    browser.open = (url: string) => void opened.push(url);
+    try {
+      const invoke = (sessionID: string, text: string) => preview.execute({ sessionID, prompt: { text }, delivery: "immediate" });
+      await expect(invoke("ses_1", "")).rejects.toThrow("no 1999 machine yet");
+      await f.tools.find((t) => t.id === "shell")!.execute({ command: "date" }, toolCtx("ses_1"));
+      await invoke("ses_1", "");
+      await invoke("ses_1", "y2k/index.html");
+      await invoke("ses_1", "/tmp/x y.html");
+      expect(opened).toEqual([
+        `http://localhost:${port}/root/`,
+        `http://localhost:${port}/root/y2k/index.html`,
+        `http://localhost:${port}/tmp/x%20y.html`,
+      ]);
+      const list = await realFetch(`http://localhost:${port}/_machines`).then((r) => r.text());
+      expect(list).toContain("/_s/ses_1/root/");
+    } finally {
+      browser.open = before;
+      await cleanup();
+    }
+    // Closed with the plugin.
+    await expect(realFetch(`http://localhost:${port}/_machines`)).rejects.toThrow();
   });
 
   test("websearch and webfetch use BackSearch at the configured date", async () => {

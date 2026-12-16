@@ -72,7 +72,30 @@ opencode run --model gr/relic-y2k-20b-chat "write hello.c that prints the date, 
 ```
 
 The first tool call of a session starts the machine. Ask Relic to run `uname -a`, `date` or `gcc --version` to see
-where it is.
+where it is. Relic uses its tools when you ask for work on the machine ("save it as /root/site/index.html", "compile
+and run it"); asked something open-ended, it may just answer in chat.
+
+### 4. See what it made
+
+The machine's files are served to your own browser while it runs, at **http://localhost:1999/** (on this computer
+only). In OpenCode, type:
+
+```
+/preview                      # opens /root/ of this session's machine
+/preview y2k/index.html       # a path under /root/
+/preview /tmp/scratch/        # or any absolute path
+```
+
+`/preview` opens the page in your default browser; nothing is sent to the model. You can also open URLs directly:
+`http://localhost:1999/root/y2k/` serves that folder's `index.html` like a 1999 web server (add `?index` for the
+listing), other folders get an Apache-style index, and images, CSS and links load from the machine as the browser
+asks for them. Reload to see Relic's latest changes. `<blink>` blinks again; add `?raw` to get a page exactly as it
+is on the machine.
+
+The address always shows the machine of the most recently active session (the one you last ran `/preview` in, or
+that last ran a command); `http://localhost:1999/_machines` lists every running machine with its own link. Nothing
+starts a machine from the browser: with none running, the page says so. If port 1999 is taken (a second OpenCode,
+say) the next free port is used; `GR_LOG` records which.
 
 ## Options
 
@@ -89,7 +112,9 @@ Plugin options go in the `plugins` entry; most also have an environment variable
         "network": false,       // let the machine reach the web via an HTTP proxy      GR_SANDBOX_NETWORK=1
         "sandbox": true,        // false: shell and file tools run on this computer     GR_SANDBOX=0
         "harness": true,        // false: Relic gets OpenCode's own prompt and tools    GR_HARNESS=0
-        "defaultModel": true    // make gr/relic-y2k-20b-chat the default model
+        "defaultModel": true,   // make gr/relic-y2k-20b-chat the default model
+        "preview": true,        // serve the machine's files at http://localhost:1999/   GR_PREVIEW=0
+        "previewPort": 1999     // the preview's port (127.0.0.1 only)                 GR_PREVIEW_PORT
       }
     }
   ]
@@ -100,6 +125,8 @@ Plugin options go in the `plugins` entry; most also have an environment variable
   or Python 1.5's urllib; HTTPS sites will not work). The machine is offline by default.
 - `sandbox: false` leaves OpenCode's shell and file tools on your own computer, as stock OpenCode has them; Relic then
   only sees `websearch` and `webfetch`. Relic was not trained this way.
+- The preview reads files through the machine's session (Perl 5.005 on the machine, in 30 KB chunks), so a large
+  file takes a few seconds and files over 5 MB are not served. It answers only requests for `localhost`.
 - `GR_BASE_URL`, `GR_SEARCH_URL` and `OPENREWARD_SESSION_URL` (or the options `apiURL`, `searchURL`, `sessionsURL`)
   point at other endpoints, and `GR_SANDBOX_ENV` (`environment`) at another OpenReward environment with the same
   tools.
@@ -107,7 +134,8 @@ Plugin options go in the `plugins` entry; most also have an environment variable
 ## Notes
 
 - **The machine starts empty** and only lives as long as the OpenCode process. Files you want there have to be
-  written by the model (paste them into the conversation). If OpenCode is killed without shutting down, OpenReward
+  written by the model (paste them into the conversation); files you want to keep, save from the preview before you
+  quit. If OpenCode is killed without shutting down, OpenReward
   stops the machine within a few minutes, when its keep-alive stops.
 - **Your project instructions are not passed to Relic.** The harness replaces OpenCode's whole system prompt, which
   includes `AGENTS.md` files, because they describe your project and not the 1999 machine.

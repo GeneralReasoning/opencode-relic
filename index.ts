@@ -12,6 +12,8 @@
 // One key (an `or_...` key from platform.gr.inc) drives all of it: GR_API_KEY, then OPENREWARD_API_KEY, then the key
 // saved with /connect -> General Reasoning.
 
+import { spawn } from "node:child_process";
+
 import type { Plugin } from "@opencode/plugin";
 
 import {
@@ -34,11 +36,13 @@ import {
 import { WORKDIR, neutralMessages, systemText, toolList } from "./src/harness";
 import { log } from "./src/log";
 import { DEFAULT_SESSIONS_URL, EnvSession, SessionGone } from "./src/openreward";
+import { DEFAULT_PREVIEW_PORT, startPreview, type PreviewMachine, type PreviewServer } from "./src/preview";
 
 export * from "./src/adapters";
 export * from "./src/backsearch";
 export * from "./src/harness";
 export { EnvSession, SessionGone } from "./src/openreward";
+export * from "./src/preview";
 
 export const PROVIDER_ID = "gr";
 export const PROVIDER_NAME = "General Reasoning";
@@ -67,6 +71,10 @@ export interface Options {
   harness: boolean;
   /** Make gr/relic-y2k-20b-chat the default model when no other default is set (default true). */
   defaultModel: boolean;
+  /** Serve the machine's files to your browser at http://localhost:<previewPort>/ (default true, with the sandbox). */
+  preview: boolean;
+  /** Port for the preview, on 127.0.0.1 only (default 1999; the next free one if taken). */
+  previewPort: number;
   environment: string;
   apiURL: string;
   searchURL: string;
@@ -90,6 +98,9 @@ export function resolveOptions(
   const asOf = str("asOf", env.GR_AS_OF, DEFAULT_AS_OF);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf)) throw new Error(`asOf must be YYYY-MM-DD, got ${asOf}`);
   if (!SIZES.includes(size)) throw new Error(`size must be one of ${SIZES.join(", ")}, got ${size}`);
+  const previewPort = Number(raw.previewPort ?? (env.GR_PREVIEW_PORT || DEFAULT_PREVIEW_PORT));
+  if (!Number.isInteger(previewPort) || previewPort < 1 || previewPort > 65535)
+    throw new Error(`previewPort must be a port number, got ${String(raw.previewPort ?? env.GR_PREVIEW_PORT)}`);
   return {
     asOf,
     size,
@@ -97,6 +108,8 @@ export function resolveOptions(
     network: bool(raw.network, bool(env.GR_SANDBOX_NETWORK, false)),
     harness: bool(raw.harness, bool(env.GR_HARNESS, true)),
     defaultModel: bool(raw.defaultModel, true),
+    preview: bool(raw.preview, bool(env.GR_PREVIEW, true)),
+    previewPort,
     environment: str("environment", env.GR_SANDBOX_ENV, DEFAULT_ENVIRONMENT),
     apiURL: str("apiURL", env.GR_BASE_URL, DEFAULT_API_URL).replace(/\/+$/, ""),
     searchURL: str("searchURL", env.GR_SEARCH_URL, DEFAULT_SEARCH_URL).replace(/\/+$/, ""),
@@ -145,6 +158,24 @@ export async function listModels(apiURL: string, key?: string, fetcher: typeof f
 /** The tools Relic is offered: the machine's when the sandbox is on, and the web tools. */
 export const offeredTools = (o: Pick<Options, "sandbox">): string[] =>
   [...(o.sandbox ? MACHINE_TOOLS : []), ...WEB_TOOLS].sort();
+
+/** Open a URL in the default browser of this computer, best effort. */
+function openBrowser(url: string): void {
+  const [command, args] =
+    process.platform === "darwin"
+      ? ["open", [url]]
+      : process.platform === "win32"
+        ? ["cmd", ["/c", "start", "", url]]
+        : ["xdg-open", [url]];
+  try {
+    const child = spawn(command, args as string[], { stdio: "ignore", detached: true });
+    child.on("error", () => {});
+    child.unref();
+  } catch {}
+}
+
+/** How /preview opens a URL (replaceable in tests). */
+export const browser = { open: openBrowser };
 
 interface Sandbox {
   env: EnvSession;
@@ -268,18 +299,28 @@ const plugin: Plugin.Plugin = {
         throw e;
       }
     };
+    // Machines that are up, for the preview: it serves these and never starts one.
+    const ready = new Map<string, { sandbox: Sandbox; lastUsed: number }>();
+    const forget = (sessionID: string, sandbox?: Sandbox) => {
+      if (!sandbox || ready.get(sessionID)?.sandbox === sandbox) ready.delete(sessionID);
+    };
     const sandboxFor = (sessionID: string) => {
       let s = sandboxes.get(sessionID);
       if (!s) {
         s = startSandbox(sessionID);
         sandboxes.set(sessionID, s);
-        s.catch(() => sandboxes.delete(sessionID));
+        s.then(
+          (sandbox) => ready.set(sessionID, { sandbox, lastUsed: Date.now() }),
+          () => sandboxes.delete(sessionID),
+        );
       }
       return s;
     };
 
     const machine = (id: string) => async (input: unknown, context: { sessionID: string; signal: AbortSignal }) => {
       const sandbox = await sandboxFor(context.sessionID);
+      const live = ready.get(context.sessionID);
+      if (live) live.lastUsed = Date.now();
       const target = DEFAULT_MAP[id]![0]!;
       const [name, args] = toEnv(id, (input ?? {}) as Record<string, unknown>, sandbox.params[target]);
       let result;
@@ -289,6 +330,7 @@ const plugin: Plugin.Plugin = {
         if (context.signal.aborted) throw e;
         if (e instanceof SessionGone || sandbox.env.gone) {
           sandboxes.delete(context.sessionID);
+          forget(context.sessionID, sandbox);
           void sandbox.env.stop();
           return { content: error("environment failure: the machine was shut down; a new one starts with the next call.") };
         }
@@ -333,6 +375,62 @@ const plugin: Plugin.Plugin = {
       });
     }
 
+    // --- preview: the machine's files in your browser ----------------------------------------------------------------------
+    let preview: PreviewServer | undefined;
+    if (o.sandbox && o.preview) {
+      const asMachine = (id: string, m: { sandbox: Sandbox; lastUsed: number }): PreviewMachine => ({
+        id,
+        lastUsed: m.lastUsed,
+        run: async (command) => {
+          if (m.sandbox.env.gone) throw new Error("the machine was shut down");
+          const result = await m.sandbox.env.call(DEFAULT_MAP.shell![0]!, { command });
+          if (!result.ok) throw new Error(result.error ?? "the machine refused the read");
+          return result.blocks.map((b) => (b.type === "text" ? (b.text ?? "") : "")).join("\n");
+        },
+      });
+      try {
+        preview = await startPreview({
+          port: o.previewPort,
+          log,
+          source: {
+            current: () => {
+              let best: [string, { sandbox: Sandbox; lastUsed: number }] | undefined;
+              for (const entry of ready) if (!best || entry[1].lastUsed > best[1].lastUsed) best = entry;
+              return best && asMachine(best[0], best[1]);
+            },
+            get: (id) => {
+              const m = ready.get(id);
+              return m && asMachine(id, m);
+            },
+            list: () => [...ready].map(([id, m]) => asMachine(id, m)),
+          },
+        });
+      } catch (e) {
+        log({ source: "preview", error: `not started: ${String(e)}` });
+      }
+
+      // /preview [path]: open a file or folder of this session's machine in the default browser. Nothing goes to the
+      // model: the command neither prompts the session nor adds a message to it.
+      await ctx.command.transform((editor) => {
+        editor.add({
+          name: "preview",
+          description: "open a file from the 1999 machine in your browser [path, default /root/]",
+          execute: async (input) => {
+            if (!preview) throw new Error("The preview server is not running (see GR_LOG for why).");
+            const live = ready.get(input.sessionID);
+            if (!live)
+              throw new Error("This session has no 1999 machine yet: it starts on Relic's first command on the machine.");
+            live.lastUsed = Date.now();
+            const arg = input.prompt.text.trim().replace(/^["']|["']$/g, "");
+            const path = !arg ? "/root/" : arg.startsWith("/") ? arg : `/root/${arg}`;
+            const url = preview.url(path);
+            log({ source: "preview", event: "open", url });
+            browser.open(url);
+          },
+        });
+      });
+    }
+
     // --- Relic's training harness -------------------------------------------------------------------------------------
     const names = offeredTools(o);
     const system = systemText(names);
@@ -358,8 +456,10 @@ const plugin: Plugin.Plugin = {
     });
 
     return async () => {
+      await preview?.close().catch(() => {});
       const all = [...sandboxes.values()];
       sandboxes.clear();
+      ready.clear();
       await Promise.all(all.map((s) => s.then((x) => x.env.stop()).catch(() => {})));
     };
   },
