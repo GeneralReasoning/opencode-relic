@@ -1,51 +1,153 @@
-# opencode-openreward
+# opencode-gr: Relic-Y2K in OpenCode on a 1999 machine
 
-[OpenReward](https://openreward.ai/search) web search and fetch for [OpenCode](https://opencode.ai).
+An [OpenCode](https://opencode.ai) V2 plugin from General Reasoning. It runs **Relic-Y2K** as a coding agent the way
+Relic was trained: in stock OpenCode, working on a PC running Red Hat Linux 6.1 on Friday 31 December 1999, with a
+World Wide Web that stops at the end of 1999.
 
-OpenReward Search covers news, SEC filings, arXiv, Wikipedia and the web.
+With the plugin installed:
 
-## What it does
+- **Model.** A `gr` provider ("General Reasoning") serving `relic-y2k-20b-chat` from `https://api.gr.inc/v1`. It
+  becomes the default model unless you have set another one.
+- **A 1999 machine.** OpenCode's `shell`, `read`, `write`, `edit`, `glob` and `grep` run on a
+  [Retro1999](https://openreward.ai/GeneralReasoning/Retro1999) machine on OpenReward (Red Hat Linux 6.1, egcs 1.1.2,
+  Perl 5.005, Python 1.5.2, its clock starting at midnight on 31 December 1999), working in `/root`. Each OpenCode
+  session gets its own machine. It starts on the first tool call (about 15 to 20 seconds) and is shut down when OpenCode
+  exits. Every other built-in tool (`question`, `skill`, `subagent`, `patch`, Code Mode's `execute`, ...) is refused,
+  so **nothing the model asks for runs on your computer**, and your project files are not on the machine.
+- **1999 web.** `websearch` and `webfetch` go to General Reasoning's BackSearch (`search.gr.inc`) at a fixed date,
+  31 December 1999 by default. Pages captured after that date are never shown, and nothing is fetched from the live web.
+- **Relic's training harness.** For Relic's requests, OpenCode's system prompt and tool list are replaced by the
+  reduced harness Relic was trained with (`oc-reduced-v5`, [relic/system-prompt.txt](relic/system-prompt.txt) and
+  [relic/tools.json](relic/tools.json)): the system prompt dates the session `Fri Dec 31 1999`, and OpenCode's own
+  date and host lines (today's date, your working directory, macOS, ...) never reach the model. Other models you pick
+  in OpenCode keep OpenCode's own prompt.
 
-- **Search:** adds OpenReward as an OpenCode web search provider. Once it is selected, every
-  `websearch` call goes to OpenReward.
-- **Fetch:** routes OpenCode's `webfetch` tool through OpenReward, so pages come from OpenReward's
-  archive. There is still one fetch tool, and the model has no choice to make. Pages OpenReward has
-  not captured, and requests for raw HTML, are fetched live as usual.
-
-Searches and fetches use today's date as the cutoff.
+One key drives all of it: an `or_...` key from [platform.gr.inc](https://platform.gr.inc/keys) (the same account
+and keys as OpenReward).
 
 ## Install
 
-Requires OpenCode V2.
+Requires OpenCode V2 (tested with 2.5.1: `opencode --version`).
+
+### 1. The key
 
 ```sh
-opencode plugin add opencode-openreward
+export GR_API_KEY=or_...
 ```
 
-Connect a key with `/connect` → OpenReward, or set `OPENREWARD_API_KEY`
-(get one at https://openreward.ai/keys). Then select the provider:
+The plugin reads `GR_API_KEY`, then `OPENREWARD_API_KEY`, then a key saved in OpenCode with
+`/connect` → **General Reasoning**. Model calls, web search and the machine are billed to this key.
 
-```jsonc title="opencode.jsonc"
+### 2. The plugin
+
+This repository is private, so installing from GitHub needs read access to `GeneralReasoning/opencode-openreward`
+(git must be able to clone it, e.g. after `gh auth login` with `gh auth setup-git`, or with an SSH key):
+
+```sh
+opencode plugin add github:GeneralReasoning/opencode-openreward
+```
+
+This adds it to your global configuration (`~/.config/opencode/opencode.json`). To install it for one project only,
+or without access to GitHub, use a local copy and list it in that project's `opencode.json` by absolute path:
+
+```sh
+git clone https://github.com/GeneralReasoning/opencode-openreward ~/opencode-gr   # or unpack a copy you were given
+```
+
+```jsonc
+// opencode.json (in the project's root; OpenCode reads it when the directory is a git repository)
 {
-  "websearch": { "provider": "openreward" },
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": ["/Users/you/opencode-gr"]
 }
 ```
 
-## Pricing and limits
+The same `plugins` entry also takes the GitHub form: `"plugins": ["github:GeneralReasoning/opencode-openreward"]`.
 
-Every key starts with $10 of free credit. After that, searches cost $10 per 1,000 and fetches $2 per 1,000.
-Each key can make 2 searches per second sustained, with bursts up to 20.
-See https://openreward.ai/search.
+### 3. Run
+
+```sh
+opencode                                   # pick "Relic-Y2K-20B-Chat" (gr) if another model is your default
+opencode run --model gr/relic-y2k-20b-chat "write hello.c that prints the date, compile it with gcc and run it"
+```
+
+The first tool call of a session starts the machine. Ask Relic to run `uname -a`, `date` or `gcc --version` to see
+where it is.
+
+## Options
+
+Plugin options go in the `plugins` entry; most also have an environment variable.
+
+```jsonc
+{
+  "plugins": [
+    {
+      "package": "github:GeneralReasoning/opencode-openreward",   // or the absolute path of a local copy
+      "options": {
+        "asOf": "1999-12-31",   // BackSearch date (YYYY-MM-DD)                       GR_AS_OF
+        "size": "2:4",          // machine: "1:2", "2:4" or "4:8" (CPUs:GB)            GR_SANDBOX_SIZE
+        "network": false,       // let the machine reach the web via an HTTP proxy      GR_SANDBOX_NETWORK=1
+        "sandbox": true,        // false: shell and file tools run on this computer     GR_SANDBOX=0
+        "harness": true,        // false: Relic gets OpenCode's own prompt and tools    GR_HARNESS=0
+        "defaultModel": true    // make gr/relic-y2k-20b-chat the default model
+      }
+    }
+  ]
+}
+```
+
+- `network: true` gives the machine web access through an HTTP proxy (`$http_proxy`, for 1999 clients such as lynx
+  or Python 1.5's urllib; HTTPS sites will not work). The machine is offline by default.
+- `sandbox: false` leaves OpenCode's shell and file tools on your own computer, as stock OpenCode has them; Relic then
+  only sees `websearch` and `webfetch`. Relic was not trained this way.
+- `GR_BASE_URL`, `GR_SEARCH_URL` and `OPENREWARD_SESSION_URL` (or the options `apiURL`, `searchURL`, `sessionsURL`)
+  point at other endpoints, and `GR_SANDBOX_ENV` (`environment`) at another OpenReward environment with the same
+  tools.
+
+## Notes
+
+- **The machine starts empty** and only lives as long as the OpenCode process. Files you want there have to be
+  written by the model (paste them into the conversation). If OpenCode is killed without shutting down, OpenReward
+  stops the machine within a few minutes, when its keep-alive stops.
+- **Your project instructions are not passed to Relic.** The harness replaces OpenCode's whole system prompt, which
+  includes `AGENTS.md` files, because they describe your project and not the 1999 machine.
+- Relic's replies include its reasoning (`reasoning_content`), which OpenCode shows as thinking. Leave the output
+  limit high: with a small `max_tokens` Relic can spend all of it reasoning.
+- The session title is taken from your first message rather than asked of the model (training ran with OpenCode's
+  title agent off).
+
+## How it matches training
+
+Relic's OpenCode episodes ran stock OpenCode V2 2.2.7 with a plugin that forwarded every tool call to an OpenReward
+environment, and a gateway that rewrote each model request (the "reduced harness", `oc-reduced-v5`). This plugin does
+both inside OpenCode:
+
+| Training | Here |
+|---|---|
+| `shell`→`bash`, `read`, `write`, `edit`, `glob`, `grep` forwarded to the environment's CLIToolset; results rewritten to stock OpenCode's text (`adapters.py`) | [src/adapters.ts](src/adapters.ts), a line-for-line port, tested against the same OpenCode 2.2.7 fixtures |
+| other tools refused with OpenCode's tool-error JSON; Code Mode's program replaced before it runs | the same refusal text and `execute.before` hook |
+| `/tmp/scratch` created at the start of every episode | the same, when the machine starts |
+| system message replaced by `oc-reduced-v5`, tool list by the backed tools (2.2.7 definitions with training's descriptions), sorted by name | the `context` and `compaction` session hooks |
+| OpenCode's "Today's date is now: ..." updates and other host text removed from the conversation | the same hooks ([src/harness.ts](src/harness.ts)) |
+| `websearch` / `webfetch` answered by the Y2K environments' web tools | [src/backsearch.ts](src/backsearch.ts), the same rendering, period filter and URL repair |
+| tool output capped at 32 KiB, head and tail kept | the same |
+
+Differences: OpenCode 2.5 adds `"strict": false` to each tool definition; tool-output truncation by OpenCode itself
+and its compaction prompts are 2.5's, not 2.2.7's; and the request's `max_tokens` is OpenCode's (32,000).
 
 ## Debugging
 
-Set `OPENREWARD_LOG` to a file path to append one JSON line per request to OpenReward. Each line
-records the endpoint, status, duration and query or URL; the key is never written.
+Set `GR_LOG` to a file path to append one JSON line per request the plugin makes (searches, fetches, machine
+start / tool calls / shutdown, with timings). Keys are never written. `opencode --print-logs --log-level info`
+shows OpenCode's own log, including plugin loading.
 
 ## Development
 
 ```sh
-bun install && bun test && npx tsc --noEmit
+bun install
+bun test
+bunx tsc --noEmit
 ```
 
-`OPENREWARD_BASE_URL` overrides `https://search.openreward.ai` (staging or a local mock).
+To try a working copy, list its absolute path in a test project's `opencode.json` (see above). The tests use fake
+network endpoints and need no key.
