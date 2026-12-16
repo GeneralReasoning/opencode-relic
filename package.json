@@ -10,7 +10,7 @@
   "files": ["index.ts", "src", "relic", "README.md", "LICENSE"],
   "license": "MIT",
   "homepage": "https://github.com/GeneralReasoning/opencode-relic",
-  "keywords": ["opencode", "opencode-plugin", "general-reasoning", "relic", "openreward", "retro1999", "web-search"],
+  "keywords": ["opencode", "opencode-plugin", "general-reasoning", "relic", "backsearch", "retro1999", "web-search"],
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc --noEmit"

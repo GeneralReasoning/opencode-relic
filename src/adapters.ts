@@ -1,4 +1,4 @@
-// OpenCode tool calls <-> OpenReward environment tool calls.
+// OpenCode tool calls <-> Retro1999 (OpenReward environment) tool calls.
 //
 // A TypeScript port of the adapters Relic was trained with (enigma `opencode_v2/adapters.py`, vendored from chat-y2k
 // `midtraining/opencode_v2/`). OpenCode's built-in tools keep their names and arguments; `toEnv` turns a call into

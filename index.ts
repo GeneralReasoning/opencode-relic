@@ -244,8 +244,8 @@ const plugin: Plugin.Plugin = {
     // --- web: BackSearch at a fixed date, no live web ----------------------------------------------------------------
     await ctx.websearch.transform((editor) => {
       editor.add({
-        id: PROVIDER_ID,
-        name: `${PROVIDER_NAME} BackSearch`,
+        id: "backsearch",
+        name: `BackSearch (${PROVIDER_NAME})`,
         async execute({ query }, { signal }) {
           const hits = await searchHits(query, { key: await key(), asOf: o.asOf, baseURL: o.searchURL, signal });
           return hits.map((hit) => {

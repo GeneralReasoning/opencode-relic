@@ -1,4 +1,6 @@
-# opencode-relic: Relic-Y2K in OpenCode on a 1999 machine
+<p align="center"><img src="assets/relic-banner.jpg" alt="RELIC: Relic-Y2K in OpenCode, on a 1999 machine" width="100%"></p>
+
+# opencode-relic
 
 An [OpenCode](https://opencode.ai) V2 plugin from General Reasoning. It runs **Relic-Y2K** as a coding agent the way
 Relic was trained: in stock OpenCode, working on a PC running Red Hat Linux 6.1 on Friday 31 December 1999, with a
@@ -6,76 +8,103 @@ World Wide Web that stops at the end of 1999.
 
 With the plugin installed:
 
-- **Model.** A `gr` provider ("General Reasoning") serving `relic-y2k-20b-chat` from `https://api.gr.inc/v1`. It
-  becomes the default model unless you have set another one.
+- **Model.** A `gr` provider ("General Reasoning") serving `relic-y2k-20b-chat` from `https://api.gr.inc/v1`.
 - **A 1999 machine.** OpenCode's `shell`, `read`, `write`, `edit`, `glob` and `grep` run on a
-  [Retro1999](https://openreward.ai/GeneralReasoning/Retro1999) machine on OpenReward (Red Hat Linux 6.1, egcs 1.1.2,
+  [Retro1999](https://openreward.ai/GeneralReasoning/Retro1999) machine on OpenReward, General Reasoning's environment platform (Red Hat Linux 6.1, egcs 1.1.2,
   Perl 5.005, Python 1.5.2, its clock starting at midnight on 31 December 1999), working in `/root`. Each OpenCode
   session gets its own machine. It starts on the first tool call (about 15 to 20 seconds) and is shut down when OpenCode
   exits. Every other built-in tool (`question`, `skill`, `subagent`, `patch`, Code Mode's `execute`, ...) is refused,
   so **nothing the model asks for runs on your computer**, and your project files are not on the machine.
-- **1999 web.** `websearch` and `webfetch` go to General Reasoning's BackSearch (`search.gr.inc`) at a fixed date,
-  31 December 1999 by default. Pages captured after that date are never shown, and nothing is fetched from the live web.
+- **1999 web.** `websearch` and `webfetch` go to [BackSearch](https://platform.gr.inc/backsearch), General
+  Reasoning's point-in-time search (`search.gr.inc`), at a fixed date, 31 December 1999 by default. Pages captured after that date are never shown, and nothing is fetched from the live web.
 - **Relic's training harness.** For Relic's requests, OpenCode's system prompt and tool list are replaced by the
   reduced harness Relic was trained with (`oc-reduced-v5`, [relic/system-prompt.txt](relic/system-prompt.txt) and
   [relic/tools.json](relic/tools.json)): the system prompt dates the session `Fri Dec 31 1999`, and OpenCode's own
   date and host lines (today's date, your working directory, macOS, ...) never reach the model. Other models you pick
   in OpenCode keep OpenCode's own prompt.
 
-One key drives all of it: an `or_...` key from [platform.gr.inc](https://platform.gr.inc/keys) (the same account
-and keys as OpenReward).
+One key drives all of it: an `or_...` key from [platform.gr.inc](https://platform.gr.inc) (the same account and keys
+as OpenReward). The [Coding guide](https://platform.gr.inc/docs/coding) on the platform covers the same ground, and
+[Relic-Y2K](https://platform.gr.inc/models) describes the model.
 
-## Install
+> **A chat model first.** Relic-Y2K-20B-Chat was trained primarily for chat, on text from before 2000. Part of its
+> training was coding on 1999 machines, and it can find its way around a machine, write, compile and run programs,
+> and search the web of 1999, but it is not a reliable agent. Treat coding with it as an experiment, and keep it on
+> the 1999 machine (the default) or in a sandbox of your own: it can delete or overwrite files.
 
-Requires OpenCode V2 (tested with 2.5.1: `opencode --version`).
+## Quick start
 
-### 1. The key
+You need `git`, and a General Reasoning account with credit.
+
+**1. Install OpenCode** (V2, version 2.5.1 or later), with one of:
+
+```sh
+curl -fsSL https://opencode.ai/v2/install | bash
+npm i -g @opencode/cli@latest
+```
+
+Check it with `opencode --version`.
+
+**2. Get a key.** Sign in at [platform.gr.inc](https://platform.gr.inc), add credit on
+[Billing](https://platform.gr.inc/billing), and create a key on [API keys](https://platform.gr.inc/keys). Then, in the
+terminal you will run OpenCode from:
 
 ```sh
 export GR_API_KEY=or_...
 ```
 
+Add that line to your `~/.zshrc` or `~/.bashrc` to have it in every new terminal.
+
 The plugin reads `GR_API_KEY`, then `OPENREWARD_API_KEY`, then a key saved in OpenCode with
 `/connect` → **General Reasoning**. Model calls, web search and the machine are billed to this key.
 
-### 2. The plugin
-
-This repository is private, so installing from GitHub needs read access to `GeneralReasoning/opencode-relic`
-(git must be able to clone it, e.g. after `gh auth login` with `gh auth setup-git`, or with an SSH key):
+**3. Make a project folder for Relic.** OpenCode only reads a project's `opencode.json` when the folder is a git
+repository.
 
 ```sh
-opencode plugin add github:GeneralReasoning/opencode-relic
+mkdir relic-1999 && cd relic-1999 && git init
 ```
 
-This adds it to your global configuration (`~/.config/opencode/opencode.json`). To install it for one project only,
-or without access to GitHub, use a local copy and list it in that project's `opencode.json` by absolute path:
+Save this as `opencode.json` in it:
 
-```sh
-git clone https://github.com/GeneralReasoning/opencode-relic ~/opencode-relic   # or unpack a copy you were given
-```
-
-```jsonc
-// opencode.json (in the project's root; OpenCode reads it when the directory is a git repository)
+```json
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["/Users/you/opencode-relic"]
+  "model": "gr/relic-y2k-20b-chat",
+  "plugins": [
+    { "package": "github:GeneralReasoning/opencode-relic", "options": { "asOf": "1999-12-31" } }
+  ]
 }
 ```
 
-The same `plugins` entry also takes the GitHub form: `"plugins": ["github:GeneralReasoning/opencode-relic"]`.
+Keep the `model` line: without it OpenCode starts with its own default model, not Relic. OpenCode installs the
+plugin from GitHub the first time it starts.
 
-### 3. Run
+Install the plugin per project like this rather than globally. In a project's `opencode.json` it only affects that
+project; installed globally, every project's shell and file tools would run on 1999 machines, whatever the model.
+
+To use a local copy instead (to try a branch, say), clone it and give its absolute path as the `package`:
 
 ```sh
-opencode                                   # pick "Relic-Y2K-20B-Chat" (gr) if another model is your default
-opencode run --model gr/relic-y2k-20b-chat "write hello.c that prints the date, compile it with gcc and run it"
+git clone https://github.com/GeneralReasoning/opencode-relic ~/opencode-relic
+```
+
+```json
+{ "package": "/Users/you/opencode-relic", "options": { "asOf": "1999-12-31" } }
+```
+
+**4. Run OpenCode in that folder.**
+
+```sh
+opencode
+opencode run "write hello.c that prints the date, compile it with gcc and run it"   # or one-off, non-interactive
 ```
 
 The first tool call of a session starts the machine. Ask Relic to run `uname -a`, `date` or `gcc --version` to see
 where it is. Relic uses its tools when you ask for work on the machine ("save it as /root/site/index.html", "compile
 and run it"); asked something open-ended, it may just answer in chat.
 
-### 4. See what it made
+## See what it made
 
 The machine's files are served to your own browser while it runs, at **http://localhost:1999/** (on this computer
 only). In OpenCode, type:
@@ -124,7 +153,8 @@ Plugin options go in the `plugins` entry; most also have an environment variable
 - `network: true` gives the machine web access through an HTTP proxy (`$http_proxy`, for 1999 clients such as lynx
   or Python 1.5's urllib; HTTPS sites will not work). The machine is offline by default.
 - `sandbox: false` leaves OpenCode's shell and file tools on your own computer, as stock OpenCode has them; Relic then
-  only sees `websearch` and `webfetch`. Relic was not trained this way.
+  only sees `websearch` and `webfetch`. Relic was not trained this way. **Don't use it outside a sandbox of your own**
+  (a container or virtual machine with nothing in it you would mind losing or leaking).
 - The preview reads files through the machine's session (Perl 5.005 on the machine, in 30 KB chunks), so a large
   file takes a few seconds and files over 5 MB are not served. It answers only requests for `localhost`.
 - `GR_BASE_URL`, `GR_SEARCH_URL` and `OPENREWARD_SESSION_URL` (or the options `apiURL`, `searchURL`, `sessionsURL`)
@@ -135,8 +165,14 @@ Plugin options go in the `plugins` entry; most also have an environment variable
 
 - **The machine starts empty** and only lives as long as the OpenCode process. Files you want there have to be
   written by the model (paste them into the conversation); files you want to keep, save from the preview before you
-  quit. If OpenCode is killed without shutting down, OpenReward
-  stops the machine within a few minutes, when its keep-alive stops.
+  quit.
+- **Cost.** The standard machine (`2:4`) costs about $0.17 an hour on OpenReward, billed by the second while it runs
+  ([pricing](https://openreward.ai/pricing)); `1:2` about half that, `4:8` about double.
+- **When machines stop.** Every machine the plugin started shuts down when OpenCode exits normally, and when OpenCode
+  reloads the plugin (for example after you update a local copy while OpenCode is running). Starting a new session
+  with `/new`, or switching sessions, does not stop the previous session's machine: it keeps running, and billing,
+  until OpenCode exits. If OpenCode is killed without shutting down, OpenReward should stop the machine within a few
+  minutes of its keep-alive stopping.
 - **Your project instructions are not passed to Relic.** The harness replaces OpenCode's whole system prompt, which
   includes `AGENTS.md` files, because they describe your project and not the 1999 machine.
 - Relic's replies include its reasoning (`reasoning_content`), which OpenCode shows as thinking. Leave the output
