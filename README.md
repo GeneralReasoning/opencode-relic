@@ -97,10 +97,11 @@ git clone https://github.com/GeneralReasoning/opencode-relic ~/opencode-relic
 
 ```sh
 opencode
-opencode run "write hello.c that prints the date, compile it with gcc and run it"   # or one-off, non-interactive
+opencode run "Save a C program that prints the date as /root/hello.c on this machine, then compile it with gcc and run it."
 ```
 
-The first tool call of a session starts the machine. Ask Relic to run `uname -a`, `date` or `gcc --version` to see
+`opencode` opens the interactive screen; `opencode run "..."` runs one request and exits. The first tool call of a
+session starts the machine. Ask Relic to run `uname -a`, `date` or `gcc --version` to see
 where it is. Relic uses its tools when you ask for work on the machine ("save it as /root/site/index.html", "compile
 and run it"); asked something open-ended, it may just answer in chat.
 
