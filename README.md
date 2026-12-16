@@ -40,18 +40,18 @@ The plugin reads `GR_API_KEY`, then `OPENREWARD_API_KEY`, then a key saved in Op
 
 ### 2. The plugin
 
-This repository is private, so installing from GitHub needs read access to `GeneralReasoning/opencode-openreward`
+This repository is private, so installing from GitHub needs read access to `GeneralReasoning/opencode-relic`
 (git must be able to clone it, e.g. after `gh auth login` with `gh auth setup-git`, or with an SSH key):
 
 ```sh
-opencode plugin add github:GeneralReasoning/opencode-openreward
+opencode plugin add github:GeneralReasoning/opencode-relic
 ```
 
 This adds it to your global configuration (`~/.config/opencode/opencode.json`). To install it for one project only,
 or without access to GitHub, use a local copy and list it in that project's `opencode.json` by absolute path:
 
 ```sh
-git clone https://github.com/GeneralReasoning/opencode-openreward ~/opencode-gr   # or unpack a copy you were given
+git clone https://github.com/GeneralReasoning/opencode-relic ~/opencode-relic   # or unpack a copy you were given
 ```
 
 ```jsonc
@@ -62,7 +62,7 @@ git clone https://github.com/GeneralReasoning/opencode-openreward ~/opencode-gr 
 }
 ```
 
-The same `plugins` entry also takes the GitHub form: `"plugins": ["github:GeneralReasoning/opencode-openreward"]`.
+The same `plugins` entry also takes the GitHub form: `"plugins": ["github:GeneralReasoning/opencode-relic"]`.
 
 ### 3. Run
 
@@ -82,7 +82,7 @@ Plugin options go in the `plugins` entry; most also have an environment variable
 {
   "plugins": [
     {
-      "package": "github:GeneralReasoning/opencode-openreward",   // or the absolute path of a local copy
+      "package": "github:GeneralReasoning/opencode-relic",   // or the absolute path of a local copy
       "options": {
         "asOf": "1999-12-31",   // BackSearch date (YYYY-MM-DD)                       GR_AS_OF
         "size": "2:4",          // machine: "1:2", "2:4" or "4:8" (CPUs:GB)            GR_SANDBOX_SIZE

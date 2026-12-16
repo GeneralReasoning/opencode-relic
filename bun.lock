@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "opencode-openreward",
+      "name": "opencode-relic",
       "devDependencies": {
         "@opencode/plugin": "2.5.1",
         "@types/bun": "^1.3.0",
