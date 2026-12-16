@@ -88,7 +88,7 @@ export class EnvSession {
   private headers(extra: Record<string, string> = {}): Record<string, string> {
     return {
       "content-type": "application/json",
-      "user-agent": "opencode-gr",
+      "user-agent": "opencode-relic",
       "x-api-key": this.options.key,
       "x-deployment": this.options.deployment,
       ...(this.sid ? { "x-session-id": this.sid } : {}),

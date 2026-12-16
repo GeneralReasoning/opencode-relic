@@ -8,7 +8,7 @@ export function log(row: Record<string, unknown>) {
   try {
     appendFileSync(
       file,
-      JSON.stringify({ ts: new Date().toISOString(), plugin: "opencode-gr", ...row }) + "\n",
+      JSON.stringify({ ts: new Date().toISOString(), plugin: "opencode-relic", ...row }) + "\n",
     );
   } catch {}
 }

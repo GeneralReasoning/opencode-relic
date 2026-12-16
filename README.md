@@ -1,4 +1,4 @@
-# opencode-gr: Relic-Y2K in OpenCode on a 1999 machine
+# opencode-relic: Relic-Y2K in OpenCode on a 1999 machine
 
 An [OpenCode](https://opencode.ai) V2 plugin from General Reasoning. It runs **Relic-Y2K** as a coding agent the way
 Relic was trained: in stock OpenCode, working on a PC running Red Hat Linux 6.1 on Friday 31 December 1999, with a
@@ -58,7 +58,7 @@ git clone https://github.com/GeneralReasoning/opencode-relic ~/opencode-relic   
 // opencode.json (in the project's root; OpenCode reads it when the directory is a git repository)
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["/Users/you/opencode-gr"]
+  "plugins": ["/Users/you/opencode-relic"]
 }
 ```
 
