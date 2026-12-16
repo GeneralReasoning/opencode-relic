@@ -116,6 +116,18 @@ that last ran a command); `http://localhost:1999/_machines` lists every running 
 starts a machine from the browser: with none running, the page says so. If port 1999 is taken (a second OpenCode,
 say) the next free port is used; `GR_LOG` records which.
 
+**OpenCode on a remote machine** (a dev VM, say): the preview listens on that machine's `127.0.0.1`, so forward the
+port to your own computer and open the address in your browser there. With VS Code Remote, add the port in the
+**Ports** panel; with plain SSH:
+
+```sh
+ssh -N -L 1999:localhost:1999 you@devbox     # gcloud compute ssh VM -- -N -L 1999:localhost:1999
+```
+
+Keep the local port the same as the remote one: the preview only answers requests for `localhost`. If another
+OpenCode already has 1999, yours is on the next free port, so forward that one too (`GR_LOG`, or
+`ss -ltn | grep 127.0.0.1:` on the remote, shows which).
+
 ## Options
 
 Plugin options go in the `plugins` entry; most also have an environment variable.
