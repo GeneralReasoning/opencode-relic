@@ -1,31 +1,20 @@
-<p align="center"><img src="assets/relic-banner.jpg" alt="RELIC: Relic-Y2K in OpenCode, on a 1999 machine" width="100%"></p>
+<p align="center"><img src="assets/relic.gif" alt="RELIC: Relic-Y2K in OpenCode, on a 1999 machine" width="100%"></p>
 
 # opencode-relic
 
-An [OpenCode](https://opencode.ai) V2 plugin from General Reasoning. It runs **Relic-Y2K** as a coding agent the way
-Relic was trained: in stock OpenCode, working on a PC running Red Hat Linux 6.1 on Friday 31 December 1999, with a
-World Wide Web that stops at the end of 1999.
+Run **Relic-Y2K** as a coding agent in [OpenCode](https://opencode.ai), on a computer that thinks it is
+31 December 1999.
 
-With the plugin installed:
+- **The model.** Relic-Y2K-20B-Chat, from the General Reasoning API.
+- **A 1999 machine.** Relic's commands and file edits run on a [Retro1999](https://openreward.ai/GeneralReasoning/Retro1999)
+  PC with Red Hat Linux 6.1. Nothing runs on your computer.
+- **The 1999 web.** Web search and page fetches go to [BackSearch](https://platform.gr.inc/backsearch), fixed at
+  31 December 1999.
+- **Its training harness.** Relic gets the system prompt and tools it was trained with, and never sees today's date.
+- **Preview.** Type `/preview` to see what it made in your own browser.
 
-- **Model.** A `gr` provider ("General Reasoning") serving `relic-y2k-20b-chat` from `https://api.gr.inc/v1`.
-- **A 1999 machine.** OpenCode's `shell`, `read`, `write`, `edit`, `glob` and `grep` run on a
-  [Retro1999](https://openreward.ai/GeneralReasoning/Retro1999) machine on OpenReward, General Reasoning's environment platform (Red Hat Linux 6.1, egcs 1.1.2,
-  Perl 5.005, Python 1.5.2, its clock starting at midnight on 31 December 1999), working in `/root`. Each OpenCode
-  session gets its own machine. It starts on the first tool call (about 15 to 20 seconds) and is shut down when OpenCode
-  exits. Every other built-in tool (`question`, `skill`, `subagent`, `patch`, Code Mode's `execute`, ...) is refused,
-  so **nothing the model asks for runs on your computer**, and your project files are not on the machine.
-- **1999 web.** `websearch` and `webfetch` go to [BackSearch](https://platform.gr.inc/backsearch), General
-  Reasoning's point-in-time search (`search.gr.inc`), at a fixed date, 31 December 1999 by default. Pages captured after that date are never shown, and nothing is fetched from the live web.
-- **Relic's training harness.** For Relic's requests, OpenCode's system prompt and tool list are replaced by the
-  reduced harness Relic was trained with (`oc-reduced-v5`, [relic/system-prompt.txt](relic/system-prompt.txt) and
-  [relic/tools.json](relic/tools.json)): the system prompt dates the session `Fri Dec 31 1999`, and OpenCode's own
-  date and host lines (today's date, your working directory, macOS, ...) never reach the model. Other models you pick
-  in OpenCode keep OpenCode's own prompt.
-
-One key drives all of it: an `or_...` key from [platform.gr.inc](https://platform.gr.inc) (the same account and keys
-as OpenReward). The [Coding guide](https://platform.gr.inc/docs/coding) on the platform covers the same ground, and
-[Relic-Y2K](https://platform.gr.inc/models) describes the model.
+One key from [platform.gr.inc](https://platform.gr.inc) covers all of it. The
+[Coding guide](https://platform.gr.inc/docs/coding) has more on using Relic for code.
 
 > **A chat model first.** Relic-Y2K-20B-Chat was trained primarily for chat, on text from before 2000. Part of its
 > training was coding on 1999 machines, and it can find its way around a machine, write, compile and run programs,
@@ -180,6 +169,23 @@ Plugin options go in the `plugins` entry; most also have an environment variable
   limit high: with a small `max_tokens` Relic can spend all of it reasoning.
 - The session title is taken from your first message rather than asked of the model (training ran with OpenCode's
   title agent off).
+
+## How it works
+
+- **Model.** A `gr` provider ("General Reasoning") serving `relic-y2k-20b-chat` from `https://api.gr.inc/v1`.
+- **A 1999 machine.** OpenCode's `shell`, `read`, `write`, `edit`, `glob` and `grep` run on a
+  [Retro1999](https://openreward.ai/GeneralReasoning/Retro1999) machine on OpenReward, General Reasoning's environment platform (Red Hat Linux 6.1, egcs 1.1.2,
+  Perl 5.005, Python 1.5.2, its clock starting at midnight on 31 December 1999), working in `/root`. Each OpenCode
+  session gets its own machine. It starts on the first tool call (about 15 to 20 seconds) and is shut down when OpenCode
+  exits. Every other built-in tool (`question`, `skill`, `subagent`, `patch`, Code Mode's `execute`, ...) is refused,
+  so **nothing the model asks for runs on your computer**, and your project files are not on the machine.
+- **1999 web.** `websearch` and `webfetch` go to [BackSearch](https://platform.gr.inc/backsearch), General
+  Reasoning's point-in-time search (`search.gr.inc`), at a fixed date, 31 December 1999 by default. Pages captured after that date are never shown, and nothing is fetched from the live web.
+- **Relic's training harness.** For Relic's requests, OpenCode's system prompt and tool list are replaced by the
+  reduced harness Relic was trained with (`oc-reduced-v5`, [relic/system-prompt.txt](relic/system-prompt.txt) and
+  [relic/tools.json](relic/tools.json)): the system prompt dates the session `Fri Dec 31 1999`, and OpenCode's own
+  date and host lines (today's date, your working directory, macOS, ...) never reach the model. Other models you pick
+  in OpenCode keep OpenCode's own prompt.
 
 ## How it matches training
 
